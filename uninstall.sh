@@ -3,15 +3,25 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-BIN_DIR="${BIN_DIR:-$HOME/.local/bin}"
-SHELL_JSON="${SHELL_JSON:-$HOME/.config/omarchy/shell.json}"
-MENU_FILE="${MENU_FILE:-$HOME/.config/omarchy/extensions/omarchy-menu.jsonc}"
+
+# Read the same optional user config as install.sh, so a custom BAR_MODULE_ID or
+# menu location is removed rather than left behind. Environment still wins.
+CONFIG_FILE="${OMARCHY_VPN_CONFIG:-$HOME/.config/omarchy-vpn/config}"
+_env_bin_dir="${BIN_DIR:-}" _env_shell_json="${SHELL_JSON:-}" _env_menu_file="${MENU_FILE:-}"
+# shellcheck source=/dev/null
+[[ -r "$CONFIG_FILE" ]] && source "$CONFIG_FILE"
+
+BIN_DIR="${_env_bin_dir:-${BIN_DIR:-$HOME/.local/bin}}"
+SHELL_JSON="${_env_shell_json:-${SHELL_JSON:-$HOME/.config/omarchy/shell.json}}"
+MENU_FILE="${_env_menu_file:-${MENU_FILE:-$HOME/.config/omarchy/extensions/omarchy-menu.jsonc}}"
+BAR_MODULE_ID="${BAR_MODULE_ID:-vpn}"
 
 OMARCHY_VPN_MENU_FILE="$MENU_FILE" "$ROOT/bin/omarchy-vpn" menu-sync --remove || true
 
 if [[ -f "$SHELL_JSON" ]]; then
   tmp=$(mktemp)
-  jq '.bar.layout.right = ((.bar.layout.right // []) | map(select(.id != "vpn")))' \
+  jq --arg id "$BAR_MODULE_ID" \
+    '.bar.layout.right = ((.bar.layout.right // []) | map(select(.id != $id)))' \
     "$SHELL_JSON" > "$tmp"
   if jq empty "$tmp" 2>/dev/null && ! cmp -s "$tmp" "$SHELL_JSON"; then
     cp "$SHELL_JSON" "$SHELL_JSON.bak.$(date +%s)"

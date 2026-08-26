@@ -9,9 +9,9 @@ it in a usable CLI, generate the menu entries, and provide a status bar module.
 
 ```
 󰛳 VPN
-  󰣀 astra-vpn      vpnc
-  󰌾 Taipei VPN     WireGuard   ✓
-  󰌾 Taoyuan VPN    WireGuard
+  󰣀 work-vpn       vpnc
+  󰌾 Home           WireGuard   ✓
+  󰌾 Tokyo Relay    WireGuard
   󰍁 Disconnect all
    Connection log
 ```
@@ -33,10 +33,13 @@ it in a usable CLI, generate the menu entries, and provide a status bar module.
 ## Install
 
 ```bash
-git clone <this repo> ~/Projects/omarchy-vpn
-cd ~/Projects/omarchy-vpn
+git clone <this repo> omarchy-vpn
+cd omarchy-vpn
 ./install.sh
 ```
+
+The repo can live anywhere — `install.sh` resolves its own location and symlinks
+back to it, so keep the clone around after installing.
 
 `install.sh` does the following (safe to re-run; every file it touches is backed up
 as `.bak.<timestamp>`):
@@ -56,7 +59,7 @@ Requires `nmcli`, `jq` and `awk`; the menu and bar parts need Omarchy's shell.
 
 ```bash
 omarchy-vpn list                     # list every VPN (* = connected)
-omarchy-vpn connect "Taipei VPN"     # connect; running it again while up disconnects
+omarchy-vpn connect "Tokyo Relay"    # connect; running it again while up disconnects
 omarchy-vpn disconnect               # disconnect everything
 omarchy-vpn status                   # print the active connection; exit 1 if there is none
 omarchy-vpn log                      # show NetworkManager's VPN log
@@ -67,11 +70,39 @@ omarchy-vpn menu-sync                         # rebuild the menu after importing
 ```
 
 `import` takes `wg-quick`-format `.conf` files, or a `.zip` full of them. The
-connection name comes from the filename (`Taipei VPN.conf` → `Taipei VPN`) and the
+connection name comes from the filename (`Tokyo Relay.conf` → `Tokyo Relay`) and the
 interface name is `wg-<slug>` (Linux caps it at 15 characters). PrivateKey /
 Address / DNS / MTU / ListenPort from `[Interface]` and PublicKey / PresharedKey /
 AllowedIPs / Endpoint / PersistentKeepalive from `[Peer]` are all carried over;
 dual-stack IPv4/IPv6 and multiple `[Peer]` sections are supported.
+
+## Configuring
+
+Everything is usable with no config at all. To re-theme or relabel it, drop a file
+at `~/.config/omarchy-vpn/config`:
+
+```bash
+mkdir -p ~/.config/omarchy-vpn
+cp config.example ~/.config/omarchy-vpn/config
+```
+
+```bash
+ICON_TUNNEL=$'\U000f0134'        # swap the WireGuard / connected glyph
+LABEL_DISCONNECT="Disconnect"    # relabel or localize any menu entry
+MENU_ROOT=netz                   # menu key prefix and `omarchy menu summon` target
+BAR_INTERVAL=10                  # bar poll seconds
+BAR_BEFORE=omarchy.battery       # bar placement; empty = append last
+BAR_MODULE_ID=myvpn              # id in bar.layout.right
+```
+
+Precedence is **environment variable > config file > built-in default**. See
+[`config.example`](config.example) for every key and its default. Run
+`omarchy-vpn menu-sync` after changing anything menu-related and `./install.sh`
+after changing anything `BAR_*`.
+
+The file is sourced as Bash by all three scripts, so it can contain shell — and,
+like any sourced dotfile, only put things in it you'd be happy to execute. Because
+it lives outside the repo, `git pull` never conflicts with your customizations.
 
 ## How it works
 

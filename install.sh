@@ -4,9 +4,21 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-BIN_DIR="${BIN_DIR:-$HOME/.local/bin}"
-SHELL_JSON="${SHELL_JSON:-$HOME/.config/omarchy/shell.json}"
-MENU_FILE="${MENU_FILE:-$HOME/.config/omarchy/extensions/omarchy-menu.jsonc}"
+
+# Same optional user config bin/omarchy-vpn reads; see config.example.
+# Environment still wins over it.
+CONFIG_FILE="${OMARCHY_VPN_CONFIG:-$HOME/.config/omarchy-vpn/config}"
+_env_bin_dir="${BIN_DIR:-}" _env_shell_json="${SHELL_JSON:-}" _env_menu_file="${MENU_FILE:-}"
+# shellcheck source=/dev/null
+[[ -r "$CONFIG_FILE" ]] && source "$CONFIG_FILE"
+
+BIN_DIR="${_env_bin_dir:-${BIN_DIR:-$HOME/.local/bin}}"
+SHELL_JSON="${_env_shell_json:-${SHELL_JSON:-$HOME/.config/omarchy/shell.json}}"
+MENU_FILE="${_env_menu_file:-${MENU_FILE:-$HOME/.config/omarchy/extensions/omarchy-menu.jsonc}}"
+BAR_MODULE_ID="${BAR_MODULE_ID:-vpn}"
+BAR_INTERVAL="${BAR_INTERVAL:-5}"
+BAR_BEFORE="${BAR_BEFORE:-omarchy.network}"   # empty = append to the right side
+MENU_ROOT="${MENU_ROOT:-vpn}"
 WITH_BAR=yes
 
 while [[ $# -gt 0 ]]; do
@@ -20,6 +32,9 @@ done
 for dep in nmcli jq awk; do
   command -v "$dep" >/dev/null 2>&1 || { echo "missing dependency: $dep" >&2; exit 1; }
 done
+
+[[ "$BAR_INTERVAL" =~ ^[0-9]+$ ]] ||
+  { echo "BAR_INTERVAL must be a whole number of seconds, got: $BAR_INTERVAL" >&2; exit 1; }
 
 backup() { [[ -f "$1" ]] && cp "$1" "$1.bak.$(date +%s)"; }
 
@@ -53,16 +68,19 @@ if [[ "$WITH_BAR" == yes ]]; then
   if [[ ! -f "$SHELL_JSON" ]]; then
     echo "$SHELL_JSON not found, skipping the status bar setup"
   else
-    module=$(jq -n --arg exec "$CMD bar" --arg log "$CMD log" '{
-      id: "vpn", type: "command", exec: $exec, interval: 5, tooltip: "VPN",
-      onClick: "omarchy menu summon vpn", onRightClick: $log
+    module=$(jq -n --arg exec "$CMD bar" --arg log "$CMD log" --arg id "$BAR_MODULE_ID" \
+      --argjson interval "$BAR_INTERVAL" --arg summon "omarchy menu summon $MENU_ROOT" '{
+      id: $id, type: "command", exec: $exec, interval: $interval, tooltip: "VPN",
+      onClick: $summon, onRightClick: $log
     }')
     tmp=$(mktemp)
-    # Drop any old vpn module first, then insert before omarchy.network (or append)
-    jq --argjson m "$module" '
+    # Drop any old module with our id first, then insert before BAR_BEFORE
+    # (appended to the end when that module is absent or BAR_BEFORE is empty)
+    jq --argjson m "$module" --arg id "$BAR_MODULE_ID" --arg before "$BAR_BEFORE" '
       .bar.layout.right = (
-        ((.bar.layout.right // []) | map(select(.id != "vpn"))) as $r
-        | ($r | map(.id == "omarchy.network") | index(true)) as $i
+        ((.bar.layout.right // []) | map(select(.id != $id))) as $r
+        | (if $before == "" then null
+           else ($r | map(.id == $before) | index(true)) end) as $i
         | if $i == null then $r + [$m] else $r[0:$i] + [$m] + $r[$i:] end
       )' "$SHELL_JSON" > "$tmp"
     if jq empty "$tmp" 2>/dev/null && ! cmp -s "$tmp" "$SHELL_JSON"; then
@@ -80,3 +98,5 @@ echo
 echo "Installed. Try:"
 echo "  $CMD list"
 echo "  press the Omarchy menu key → VPN (or click the padlock in the bar)"
+[[ -r "$CONFIG_FILE" ]] ||
+  echo "  cp $ROOT/config.example $CONFIG_FILE   # to re-theme icons and labels"

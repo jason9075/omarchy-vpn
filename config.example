@@ -1,0 +1,38 @@
+# omarchy-vpn configuration — copy to ~/.config/omarchy-vpn/config
+#
+# Every key is optional; anything left out keeps the default shown below. The
+# file is sourced as Bash by bin/omarchy-vpn, install.sh and uninstall.sh, so it
+# can contain shell — and, like any dotfile that gets sourced, only put things in
+# it you would be happy to execute.
+#
+# Precedence: environment variable > this file > built-in default.
+# Re-run `omarchy-vpn menu-sync` after changing anything menu-related, and
+# `./install.sh` after changing anything BAR_*.
+
+# ── Icons ────────────────────────────────────────────────────────────────────
+# Nerd Font glyphs. Written as $'\U...' escapes so the file survives being copied
+# through editors and terminals that mangle astral-plane characters; a literal
+# glyph in quotes works too.
+# ICON_MENU=$'\U000f06f3'    # md-network        — the VPN menu itself
+# ICON_TUNNEL=$'\U000f033e'  # md-lock           — WireGuard entries, connected bar
+# ICON_PLUGIN=$'\U000f08c0'  # md-server-network — vpnc/OpenVPN/OpenConnect entries
+# ICON_OFF=$'\U000f0341'     # md-lock-open      — disconnect entry, idle bar
+# ICON_LOG=$''         # fa-cog            — connection log entry
+
+# ── Menu labels ──────────────────────────────────────────────────────────────
+# LABEL_MENU="VPN"
+# LABEL_MENU_DESC="VPN connections managed by omarchy-vpn"
+# LABEL_DISCONNECT="Disconnect all"
+# LABEL_LOG="Connection log"
+
+# ── Locations ────────────────────────────────────────────────────────────────
+# MENU_ROOT=vpn        # menu key prefix; also what `omarchy menu summon` targets
+# MENU_FILE="$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
+# SHELL_JSON="$HOME/.config/omarchy/shell.json"
+# BIN_DIR="$HOME/.local/bin"
+
+# ── Status bar module ────────────────────────────────────────────────────────
+# Applied by install.sh; re-run it after changing these.
+# BAR_MODULE_ID=vpn            # id in bar.layout.right (uninstall.sh removes this id)
+# BAR_INTERVAL=5               # poll seconds; must be a whole number
+# BAR_BEFORE=omarchy.network   # insert before this module; empty = append last
