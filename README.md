@@ -1,34 +1,36 @@
 # omarchy-vpn
 
-把所有 VPN 收到 [Omarchy](https://omarchy.org/) 的選單和狀態列裡管理 —— 公司的
-vpnc / OpenVPN / OpenConnect，跟自己的 WireGuard 通通在同一個地方。
+Manage every VPN from the [Omarchy](https://omarchy.org/) menu and status bar —
+the company's vpnc / OpenVPN / OpenConnect and your own WireGuard tunnels, all in
+one place.
 
-底層完全交給 NetworkManager，這個專案只做三件事：包一層好用的 CLI、產生選單項目、
-提供狀態列模組。
+NetworkManager does all the actual work; this project only does three things: wrap
+it in a usable CLI, generate the menu entries, and provide a status bar module.
 
 ```
 󰛳 VPN
   󰣀 astra-vpn      vpnc
   󰌾 Taipei VPN     WireGuard   ✓
   󰌾 Taoyuan VPN    WireGuard
-  󰍁 中斷全部
-   連線日誌
+  󰍁 Disconnect all
+   Connection log
 ```
 
-## 為什麼需要它
+## Why it exists
 
-* **一次只連一條。** 兩條 `AllowedIPs = 0.0.0.0/0` 的 tunnel 同時開著會互搶預設路由，
-  連線前會先把其它條切掉。
-* **匯入設定不會把你踢下線。** `nmcli connection import` 預設 `autoconnect=yes`，
-  匯入當下就會把 tunnel 拉起來 —— 如果那台 peer 不通，你會立刻斷網。
-  `omarchy-vpn import` 改用 `nmcli connection add ... autoconnect no` 再補上 peer，
-  全程不啟用。
-* **選單不用手維護。** `menu-sync` 直接讀 NetworkManager 現有的連線清單產生項目，
-  連線中的那條會打勾。
-* **WireGuard 不必裝 wireguard-tools。** NetworkManager 1.16+ 原生支援，
-  kernel module 也是內建的。`wg(8)` 只有除錯時才會用到。
+* **One tunnel at a time.** Two `AllowedIPs = 0.0.0.0/0` tunnels fight over the
+  default route, so the others are torn down before connecting.
+* **Importing a config won't knock you offline.** `nmcli connection import`
+  defaults to `autoconnect=yes` and brings the tunnel up right away — if that peer
+  is unreachable you lose the network instantly. `omarchy-vpn import` uses
+  `nmcli connection add ... autoconnect no` and then attaches the peers, never
+  activating anything.
+* **The menu maintains itself.** `menu-sync` generates entries straight from
+  NetworkManager's existing connection list, with a checkmark on the active one.
+* **WireGuard needs no wireguard-tools.** NetworkManager 1.16+ supports it
+  natively and the kernel module is built in. `wg(8)` is only useful for debugging.
 
-## 安裝
+## Install
 
 ```bash
 git clone <this repo> ~/Projects/omarchy-vpn
@@ -36,67 +38,75 @@ cd ~/Projects/omarchy-vpn
 ./install.sh
 ```
 
-`install.sh` 會做這些事（可重複執行，被改到的檔案都先備份成 `.bak.<時間戳>`）：
+`install.sh` does the following (safe to re-run; every file it touches is backed up
+as `.bak.<timestamp>`):
 
-| 動作 | 位置 |
+| Action | Location |
 |---|---|
-| 連結指令 | `~/.local/bin/omarchy-vpn` → `bin/omarchy-vpn` |
-| 產生選單區塊 | `~/.config/omarchy/extensions/omarchy-menu.jsonc` |
-| 加上狀態列模組 | `~/.config/omarchy/shell.json` 的 `bar.layout.right` |
+| Link the command | `~/.local/bin/omarchy-vpn` → `bin/omarchy-vpn` |
+| Generate the menu block | `~/.config/omarchy/extensions/omarchy-menu.jsonc` |
+| Add the status bar module | `bar.layout.right` in `~/.config/omarchy/shell.json` |
 
-不想動狀態列就 `./install.sh --no-bar`。移除用 `./uninstall.sh`
-（只清安裝痕跡，NetworkManager 裡的連線不會被刪）。
+Use `./install.sh --no-bar` to leave the status bar alone. `./uninstall.sh` removes
+everything the installer added (VPN connections in NetworkManager are not deleted).
 
-需要 `nmcli`、`jq`、`awk`；選單和狀態列的部分需要 Omarchy 的 shell。
+Requires `nmcli`, `jq` and `awk`; the menu and bar parts need Omarchy's shell.
 
-## 用法
+## Usage
 
 ```bash
-omarchy-vpn list                     # 列出所有 VPN（* = 連線中）
-omarchy-vpn connect "Taipei VPN"     # 連線；已連線時再下一次＝中斷
-omarchy-vpn disconnect               # 全部中斷
-omarchy-vpn status                   # 印出連線中的那條；沒有的話 exit 1
-omarchy-vpn log                      # 看 NetworkManager 的 VPN 日誌
+omarchy-vpn list                     # list every VPN (* = connected)
+omarchy-vpn connect "Taipei VPN"     # connect; running it again while up disconnects
+omarchy-vpn disconnect               # disconnect everything
+omarchy-vpn status                   # print the active connection; exit 1 if there is none
+omarchy-vpn log                      # show NetworkManager's VPN log
 
-omarchy-vpn import ~/wireguard-export.zip     # 匯入 WireGuard 設定
-omarchy-vpn import --replace tokyo.conf       # 覆蓋同名連線
-omarchy-vpn menu-sync                         # 匯入或改名後重建選單
+omarchy-vpn import ~/wireguard-export.zip     # import WireGuard configs
+omarchy-vpn import --replace tokyo.conf       # overwrite a connection of the same name
+omarchy-vpn menu-sync                         # rebuild the menu after importing or renaming
 ```
 
-`import` 吃 `wg-quick` 格式的 `.conf`，也可以直接餵一包 `.zip`。連線名稱取自檔名
-（`Taipei VPN.conf` → `Taipei VPN`），介面名稱是 `wg-<slug>`（Linux 上限 15 字元）。
-`[Interface]` 的 PrivateKey / Address / DNS / MTU / ListenPort 跟 `[Peer]` 的
-PublicKey / PresharedKey / AllowedIPs / Endpoint / PersistentKeepalive 都會帶過去，
-IPv4 / IPv6 雙棧與多個 `[Peer]` 也支援。
+`import` takes `wg-quick`-format `.conf` files, or a `.zip` full of them. The
+connection name comes from the filename (`Taipei VPN.conf` → `Taipei VPN`) and the
+interface name is `wg-<slug>` (Linux caps it at 15 characters). PrivateKey /
+Address / DNS / MTU / ListenPort from `[Interface]` and PublicKey / PresharedKey /
+AllowedIPs / Endpoint / PersistentKeepalive from `[Peer]` are all carried over;
+dual-stack IPv4/IPv6 and multiple `[Peer]` sections are supported.
 
-## 運作方式
+## How it works
 
-* 連線清單就是 `nmcli -t -f TYPE,NAME connection show` 裡型別為 `vpn` 或
-  `wireguard` 的項目 —— 這個工具沒有自己的設定檔，NetworkManager 就是唯一的事實來源。
-* 選單項目寫在 `omarchy-menu.jsonc` 的標記區塊之間，`menu-sync` 只會重寫那一段：
+* The connection list is just the `vpn` and `wireguard` entries from
+  `nmcli -t -f TYPE,NAME connection show` — this tool has no config file of its
+  own, NetworkManager is the single source of truth.
+* Menu entries live between marker comments in `omarchy-menu.jsonc`, and
+  `menu-sync` only ever rewrites that region:
 
   ```jsonc
-  // >>> omarchy-vpn:begin — 由 `omarchy-vpn menu-sync` 產生，勿手動編輯 >>>
+  // >>> omarchy-vpn:begin — generated by `omarchy-vpn menu-sync`, do not edit by hand >>>
   ...
   // <<< omarchy-vpn:end <<<
   ```
 
-  項目的 `when` / `checked` 分別呼叫 `omarchy-vpn has` 與 `omarchy-vpn active`，
-  所以連線被刪掉之後那一列會自己消失、連線中的那列會打勾。
-  寫回去之前會先驗過 JSON，壞掉就整個中止、原檔不動。
-* 狀態列模組是 `omarchy-vpn bar`，輸出 Waybar 風格的 JSON。左鍵開 VPN 選單、
-  右鍵看日誌。已連線／未連線用不同字形（󰌾 / 󰍁），不是只靠顏色。
-* 選單項目本來想用 Omarchy 的 `provider` 動態產生，但 provider 是寫死在 shell 的
-  QML 裡的（只有 `fonts`、`power-profiles`、`apps`），使用者的 JSONC 沒辦法註冊，
-  所以改成用 `menu-sync` 產生靜態項目。
+  Each entry's `when` / `checked` call `omarchy-vpn has` and `omarchy-vpn active`,
+  so a row disappears on its own once its connection is deleted, and the connected
+  one shows a checkmark. The result is validated as JSON before being written back;
+  if it doesn't parse, the whole thing aborts and the original file is untouched.
+* The status bar module is `omarchy-vpn bar`, which emits Waybar-style JSON. Left
+  click opens the VPN menu, right click shows the log. Connected and disconnected
+  use different glyphs (󰌾 / 󰍁), not just a different color.
+* Menu entries were originally meant to use Omarchy's `provider` mechanism, but
+  providers are hardcoded in the shell's QML (only `fonts`, `power-profiles` and
+  `apps`) and user JSONC cannot register one — hence the static entries generated
+  by `menu-sync`.
 
-## 已知限制
+## Known limitations
 
-* 需要密碼的 VPN（例如 vpnc 的 Xauth）如果密碼沒存在 keyring 裡，連線會失敗；
-  這時會自動開一個終端機跑 `nmcli --ask connection up`，讓你當場輸入、也看得到真正的錯誤。
-* `menu-sync` 只認得單行寫法的選單項目（`"id": {...},`），跨行手寫的項目不會被動到，
-  但也不在補逗號的處理範圍內。
-* 連線改名之後要再跑一次 `menu-sync`。
+* A VPN that needs a password (vpnc's Xauth, for example) fails to connect if the
+  password isn't in the keyring. When that happens a terminal opens running
+  `nmcli --ask connection up` so you can type it in and see the real error.
+* `menu-sync` only recognizes single-line menu entries (`"id": {...},`). Hand-written
+  multi-line entries are left alone, but they are also outside the comma fixup.
+* Renaming a connection requires another `menu-sync` run.
 
 ## License
 

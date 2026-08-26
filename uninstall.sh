@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 移除 omarchy-vpn 的安裝痕跡。NetworkManager 裡的 VPN 連線不會被動到。
+# Remove what install.sh set up. VPN connections in NetworkManager are left alone.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -16,7 +16,7 @@ if [[ -f "$SHELL_JSON" ]]; then
   if jq empty "$tmp" 2>/dev/null && ! cmp -s "$tmp" "$SHELL_JSON"; then
     cp "$SHELL_JSON" "$SHELL_JSON.bak.$(date +%s)"
     cat "$tmp" > "$SHELL_JSON"
-    echo "已從狀態列移除 VPN 模組"
+    echo "removed the VPN module from the status bar"
   fi
   rm -f "$tmp"
 fi
@@ -24,8 +24,8 @@ fi
 target="$BIN_DIR/omarchy-vpn"
 if [[ -L "$target" ]]; then
   rm -f "$target"
-  echo "已移除 $target"
+  echo "removed $target"
 fi
 
 command -v omarchy >/dev/null 2>&1 && omarchy menu refresh >/dev/null 2>&1
-echo "移除完成。VPN 連線本身還留在 NetworkManager 裡（要刪請用 nmcli connection delete）。"
+echo "Uninstalled. The VPN connections themselves are still in NetworkManager (use nmcli connection delete to remove them)."
