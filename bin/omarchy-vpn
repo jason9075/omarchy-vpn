@@ -82,8 +82,8 @@ _conns() { # _conns [active] → "TYPE<TAB>NAME"
 vpn_names() { _conns | cut -f2-; }
 vpn_active_names() { _conns active | cut -f2-; }
 vpn_type() { _conns | awk -F'\t' -v n="$1" '$2 == n { print $1; exit }'; }
-vpn_has() { vpn_names | grep -qxF "$1"; }
-vpn_is_active() { vpn_active_names | grep -qxF "$1"; }
+vpn_has() { vpn_names | grep -qxF -- "$1"; }
+vpn_is_active() { vpn_active_names | grep -qxF -- "$1"; }
 
 # Tear down every VPN; the first argument, if given, is kept up
 vpn_down_all() {
